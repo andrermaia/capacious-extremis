@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { functionPath, serveWith, once } from '../supabase/functions/_shared/edge-adapter.mjs';
-import { apiUrlFor, validRef, defaultSettingsFile, mergeSettings, chooseToken } from '../scripts/setup-supabase.mjs';
+import { apiUrlFor, validRef, defaultSettingsFile, mergeSettings, chooseToken, conflictingUrl } from '../scripts/setup-supabase.mjs';
 
 test('the Edge Function routes on the path after its name', () => {
   assert.equal(functionPath('/functions/v1/context/health'), '/health');
@@ -58,4 +58,7 @@ test('setup-supabase: URL, ref check, settings file and token reuse', () => {
   assert.deepEqual(chooseToken({ env: { CONTEXT_API_URL: 'https://u', CONTEXT_API_TOKEN: 'old' } }, 'https://u', () => 'new'), { token: 'old', reused: true });
   assert.deepEqual(chooseToken({ env: { CONTEXT_API_URL: 'https://other', CONTEXT_API_TOKEN: 'old' } }, 'https://u', () => 'new'), { token: 'new', reused: false });
   assert.deepEqual(chooseToken({}, 'https://u', () => 'new'), { token: 'new', reused: false });
+  assert.equal(conflictingUrl({ env: { CONTEXT_API_URL: 'https://mine/v1/context' } }, 'https://u'), 'https://mine/v1/context');
+  assert.equal(conflictingUrl({ env: { CONTEXT_API_URL: 'https://u' } }, 'https://u'), null);
+  assert.equal(conflictingUrl({}, 'https://u'), null);
 });

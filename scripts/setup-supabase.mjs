@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Puts the knowledge-base API on a Supabase project and points this machine at it.
-// Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy]
+// Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force]
 //
 // 1. a random CONTEXT_API_TOKEN (kept when this machine already points at the same project);
 // 2. `supabase secrets set` (through a temporary env file, never the command line);
@@ -32,6 +32,13 @@ export function defaultSettingsFile(skillDir = SKILL_DIR, home = os.homedir()) {
     return path.join(parts.slice(0, -3).join(path.sep), '.claude', 'settings.local.json');
   }
   return path.join(home, '.claude', 'settings.json');
+}
+
+// A machine already pointing at another API (a self-hosted server, another project) is not
+// switched silently: that would cut it off from the memory it uses today.
+export function conflictingUrl(settings, url) {
+  const current = settings?.env?.CONTEXT_API_URL;
+  return current && current !== url ? current : null;
 }
 
 // Keeps everything already in the file; only the two variables change.
@@ -83,17 +90,23 @@ async function check(url, token) {
 }
 
 async function main(argv) {
-  const opt = { dryRun: argv.includes('--dry-run'), skipDeploy: argv.includes('--skip-deploy') };
+  const opt = { dryRun: argv.includes('--dry-run'), skipDeploy: argv.includes('--skip-deploy'), force: argv.includes('--force') };
   const val = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
   const ref = val('--project-ref');
   if (!validRef(ref)) {
-    console.error('Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy]\n'
+    console.error('Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force]\n'
       + 'The ref is the 20 lowercase letters/digits in https://<ref>.supabase.co (Project Settings > General).');
     process.exit(2);
   }
   const settingsFile = path.resolve(val('--settings') || defaultSettingsFile());
   const url = apiUrlFor(ref);
   const settings = readJson(settingsFile);
+  const current = conflictingUrl(settings, url);
+  if (current && !opt.force) {
+    console.error(`[setup-supabase] ${settingsFile} already points at ${current}. Writing ${url} there would switch this `
+      + 'machine to another base. Use --settings <other file> to try the project elsewhere, or --force to switch.');
+    process.exit(3);
+  }
   const { token, reused } = chooseToken(settings, url);
   console.log(`Project ${ref} -> ${url}\nSettings: ${settingsFile} (${reused ? 'token kept' : 'new token'})`);
 

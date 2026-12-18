@@ -31,6 +31,7 @@ hooks do not change: they only see a URL and a token.
      under a `<root>/.agents/skills/` folder (`--settings <file>` picks another file);
    - calls `GET /health` and an authorized `GET /modules`.
 
+   A settings file that already points at another API is left alone unless you pass `--force`.
    `--dry-run` shows the steps without running them. Running the script again keeps the token
    when the settings already point at the same project.
 4. **Other machines**: copy the two variables into their settings. Do not run the script
