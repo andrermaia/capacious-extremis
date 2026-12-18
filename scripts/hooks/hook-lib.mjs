@@ -57,7 +57,7 @@ const SKILL_REL = path.join('.agents', 'skills', 'managing-system-context');
 // skill. null means the session is outside every project — a scratch folder, Temp, a
 // smoke test: the hooks then stay out of the way (the universal rules still apply,
 // they come from ~/.claude/CLAUDE.md).
-export function projectRoot(input) {
+export function projectRoot(input, { home = os.homedir(), scriptsDir = SCRIPTS_DIR } = {}) {
   const candidates = [input.cwd, process.env.CLAUDE_PROJECT_DIR].filter(Boolean);
   for (const start of candidates) {
     let dir = path.resolve(start);
@@ -68,11 +68,28 @@ export function projectRoot(input) {
       dir = parent;
     }
   }
+  // A session opened in the home folder itself (an editor whose workspace is the user folder)
+  // belongs to the root these hooks are installed in, so the protocol runs there too; any other
+  // folder outside a root (Temp, scratch, smoke tests) stays out. CONTEXT_HOME_ROOT=0 turns it off.
+  if (process.env.CONTEXT_HOME_ROOT !== '0' && home) {
+    const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+    const root = installedRoot(scriptsDir);
+    if (root && candidates.some((c) => same(c, home)) && fs.existsSync(path.join(root, SKILL_REL))) return root;
+  }
   return null;
 }
 
 // The CLI next to these hooks, wherever the skill is installed (project, ~/.agents, plugin).
 const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// <root> when these scripts run from <root>/.agents/skills/managing-system-context/scripts, else null
+// (a development clone, ~/.agents in the cloud has no root either way).
+export function installedRoot(scriptsDir = SCRIPTS_DIR) {
+  const parts = path.resolve(scriptsDir).split(path.sep);
+  if (parts.slice(-4).join('/') !== '.agents/skills/managing-system-context/scripts') return null;
+  const root = parts.slice(0, -4).join(path.sep);
+  return root && root !== path.parse(root).root.replace(/[\\/]$/, '') ? root : null;
+}
 export function cliPath() {
   return path.join(SCRIPTS_DIR, 'context-cli.mjs');
 }

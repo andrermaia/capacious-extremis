@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { searchWords, cleanPrompt, packUnits, SESSION_BUDGET } from '../scripts/hooks/hook-lib.mjs';
+import { searchWords, cleanPrompt, packUnits, SESSION_BUDGET, projectRoot, installedRoot } from '../scripts/hooks/hook-lib.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const skillDir = path.resolve(__dirname, '..');
@@ -724,4 +724,33 @@ test('a development request gets the playbook pointer and the confirmed product 
   const fix = await runHook(ws, api, 'on-prompt.mjs', { session_id: 'dev3', hook_event_name: 'UserPromptSubmit', prompt: 'Corrija o boletim do louza' });
   assert.doesNotMatch(fix.hookSpecificOutput.additionalContext, /desenvolvimento\.md/);
   api.setPlaybook(null);
+});
+
+test('a session opened in the home folder belongs to the root the hooks are installed in', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-home-'));
+  const root = path.join(base, 'Documents', 'projetos');
+  const scriptsDir = path.join(root, '.agents', 'skills', 'managing-system-context', 'scripts');
+  fs.mkdirSync(scriptsDir, { recursive: true });
+  const home = path.join(base, 'home');
+  const other = path.join(home, 'Downloads');
+  fs.mkdirSync(other, { recursive: true });
+  const saved = { dir: process.env.CLAUDE_PROJECT_DIR, flag: process.env.CONTEXT_HOME_ROOT };
+  delete process.env.CLAUDE_PROJECT_DIR;
+  delete process.env.CONTEXT_HOME_ROOT;
+  try {
+    assert.equal(installedRoot(scriptsDir), root);
+    assert.equal(installedRoot(path.join(base, 'dev', 'capacious-extremis', 'scripts')), null, 'a development clone has no root');
+    assert.equal(projectRoot({ cwd: home }, { home, scriptsDir }), root);
+    assert.equal(projectRoot({ cwd: other }, { home, scriptsDir }), null, 'only the home folder itself');
+    assert.equal(projectRoot({ cwd: home }, { home, scriptsDir: path.join(base, 'dev', 'capacious-extremis', 'scripts') }), null);
+    process.env.CLAUDE_PROJECT_DIR = home;
+    assert.equal(projectRoot({ cwd: other }, { home, scriptsDir }), root, 'a scratch folder of a home session');
+    process.env.CONTEXT_HOME_ROOT = '0';
+    assert.equal(projectRoot({ cwd: home }, { home, scriptsDir }), null, 'CONTEXT_HOME_ROOT=0 turns it off');
+  } finally {
+    for (const [k, v] of [['CLAUDE_PROJECT_DIR', saved.dir], ['CONTEXT_HOME_ROOT', saved.flag]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });
