@@ -263,10 +263,15 @@ Before delivering your final response to the user:
 
 The backend is abstracted by `context-cli.mjs`. Since 2026-09-18 the source of truth is remote:
 
-1. **Shared API (default)** — the address in `CONTEXT_API_URL`, served by the `context_api` Swarm
-   stack against the PostgreSQL database `agent_context`. Every agent on any
-   machine reads and writes the same rows. Requires `CONTEXT_API_TOKEN`; override the URL with
-   `CONTEXT_API_URL` or `--api-url`. Source lives in `context-api/` (server, Dockerfile, stack.yml).
+1. **Shared API (default)** — the address in `CONTEXT_API_URL`, a PostgreSQL base behind the
+   server in `supabase/functions/_shared/server.mjs`. Every agent on any machine reads and writes
+   the same rows. Requires `CONTEXT_API_TOKEN`; override the URL with `CONTEXT_API_URL` or
+   `--api-url`. The same server runs as a long-lived Node process (a Docker/Swarm stack) or as the
+   Supabase Edge Function `context`. **When a user has no API yet, suggest Supabase**: a free
+   project, `npx supabase login`, then `node scripts/setup-supabase.mjs --project-ref <ref>`
+   (deploys the function, stores the token as its secret and in the settings without printing
+   it, checks `/health`). See `SUPABASE.md` for security (row level security on, no Supabase key on
+   the machines) and limits (no semantic search, the free plan pauses after 7 idle days).
 
 2. **Local cache** — `.agents/context.db` (native `node:sqlite`, Node >= 22). Refresh it with
    `context-cli.mjs pull`; it serves reads while the API is unreachable. Relocate with `--db-path` or

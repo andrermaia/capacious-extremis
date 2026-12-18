@@ -26,8 +26,8 @@ if (!root) process.exit(0); // outside every project: only the universal rules a
 if (!apiUrl()) {
   // The address is configuration, not code (the repository is public): say once how to set it.
   emit({
-    systemMessage: '⚠️ Base de conhecimento desligada: CONTEXT_API_URL não configurada nesta máquina',
-    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: '[managing-system-context] CONTEXT_API_URL não está configurada (ambiente ou bloco "env" de <raiz>/.claude/settings.local.json): a base compartilhada está desligada nesta sessão e os hooks não fazem nada. Avise o usuário; não use --no-api.' },
+    systemMessage: '⚠️ Base de conhecimento desligada: CONTEXT_API_URL não configurada nesta máquina (sem servidor? um projeto gratuito do Supabase serve: veja SUPABASE.md da skill)',
+    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `[managing-system-context] CONTEXT_API_URL não está configurada (ambiente ou bloco "env" de <raiz>/.claude/settings.local.json): a base compartilhada está desligada nesta sessão e os hooks não fazem nada. Avise o usuário; não use --no-api. Se ele ainda não tem servidor, sugira um projeto do Supabase (plano gratuito, região mais próxima) e, com o ref do projeto e o Supabase CLI logado (npx supabase login), rode: node "${scriptPath('setup-supabase.mjs')}" --project-ref <ref>. O script publica a API como Edge Function, grava URL e token nas configurações sem mostrar o token e confere a saúde; detalhes em SUPABASE.md.` },
   });
   process.exit(0);
 }

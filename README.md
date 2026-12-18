@@ -10,7 +10,7 @@ Modern AI agents often suffer from **context loss between sessions** or **token 
 1. **Partitioning by Module**: Context is partitioned into functional modules (e.g., `auth`, `billing`, `reports`).
 2. **Token Economy**: Fast queries return concise, factual summaries strictly constrained to **<= 250 characters** in **English** (~40-60 tokens).
 3. **Task & Decision Lifecycle**: Tracks in-progress tasks, task counters (`01/25`), architecture decisions, and technical debt across turns.
-4. **Zero-Config Storage**: Uses native Node.js 24 SQLite (`node:sqlite`) with zero external package installations, or connects to remote databases (Supabase, PostgreSQL).
+4. **Shared Storage**: Agents on every machine read and write one PostgreSQL base through a small API. No server of your own? A free **Supabase** project hosts it ([SUPABASE.md](SUPABASE.md)); a native Node.js SQLite file (`node:sqlite`) serves as the local read-only cache and as an offline mode.
 
 ---
 
@@ -28,6 +28,9 @@ Modern AI agents often suffer from **context loss between sessions** or **token 
 │       ├── on-prompt.mjs        # UserPromptSubmit: opens the task, injects search hits (+ excerpts)
 │       ├── on-edit-guard.mjs    # PreToolUse: file radar, upsert reminder, deny only when the API is down
 │       └── on-stop.mjs          # Stop: closes the task, saves the result, links edited files to saved rows
+│   └── setup-supabase.mjs   # Deploys the API to a Supabase project and points this machine at it
+├── supabase/                # The knowledge-base API: Edge Function `context` + the server it shares with Node
+├── SUPABASE.md              # Hosting the base on Supabase (setup, security, limits)
 ├── tests/                   # Automated test suite using Node.js native test runner
 ├── .gitignore
 └── README.md
@@ -86,6 +89,15 @@ Instructions in `CLAUDE.md` are advisory. To make the protocol mandatory, wire t
 - **Stop** closes the open task (`DONE`) by itself; it never blocks the turn.
 
 `scripts/install-hooks.mjs` puts the hooks in the user settings, so they run in every folder (and do nothing outside a project); `scripts/hygiene.mjs` is the weekly clean-up report, triggered by the session-start hook; `scripts/consolidate.mjs` turns finished sessions into drafts with Claude Haiku 5.5 through the Batches API when its own key is configured (see `SKILL.md`). The agent's part is `query` (Stage 1), `search` when in doubt, and `upsert` (Stage 3). Universal agent rules live in the base (project `global`, module `rules`) and `scripts/sync-rules.mjs` writes them into `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` and the project's `CLAUDE.md`/`AGENTS.md` (see `SKILL.md`). Subagents stay outside the protocol. Codex (`install-hooks.mjs --codex`, trusted once in `/hooks`) and Antigravity CLI (`install-hooks.mjs --agy`, through `scripts/hooks/agy-adapter.mjs`) and Kimi Code (`install-hooks.mjs --kimi`, through `scripts/hooks/kimi-adapter.mjs`) run the same hooks, and `scripts/self-update.mjs` keeps the clone on `origin/main` by itself; agents without hooks still run `task-start` / `task-finish` by hand.
+
+### Where the base lives
+
+The agents share one PostgreSQL base behind an HTTP API; the CLI and the hooks only need its address and token.
+
+- **No server yet? Use Supabase** (recommended to start): create a free project, run `npx supabase login` once, then `node scripts/setup-supabase.mjs --project-ref <ref>`. The script deploys the API as an Edge Function, writes the address and token into your settings and checks them. Details, security and limits: [SUPABASE.md](SUPABASE.md).
+- **Your own server**: `node supabase/functions/_shared/server.mjs` with `pg` installed, a PostgreSQL URL and a token (same file, see SUPABASE.md).
+
+When the address is missing, the CLI and the session-start hook say so and point at the Supabase setup.
 
 Set `CONTEXT_API_URL` (and `CONTEXT_API_TOKEN`) in the environment or in the `env` block of `<root>/.claude/settings.local.json` (or `~/.claude/settings.json`): there is no default address, so this public repository never names a server. Without it the CLI refuses writes and the hooks stay silent, saying so once at session start.
 

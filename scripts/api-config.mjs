@@ -54,4 +54,5 @@ export const configuredApiUrl = (opts) => {
 };
 
 export const MISSING_API_URL = 'CONTEXT_API_URL not configured: set it in the environment or in the "env" block of '
-  + '<projects root>/.claude/settings.local.json (or ~/.claude/settings.json), next to CONTEXT_API_TOKEN.';
+  + '<projects root>/.claude/settings.local.json (or ~/.claude/settings.json), next to CONTEXT_API_TOKEN. '
+  + 'No server yet? A free Supabase project hosts the API: node scripts/setup-supabase.mjs --project-ref <ref> (see SUPABASE.md).';

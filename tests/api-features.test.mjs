@@ -238,7 +238,7 @@ test('with no API address the CLI refuses writes and never falls back to the loc
     const item = [{ id: 'X-1', module: 'm', feature: 'f', type: 'current_behavior', phase: 'implemented', summary: 's', keywords: 'a' }];
     const r = await run(cliPath, ['--project', 'p', '--db-path', path.join(base, 'c.db'), 'upsert', '--file', '-'], { input: JSON.stringify(item), env, cwd: base });
     assert.notEqual(r.status, 0);
-    assert.match(r.err, /CONTEXT_API_URL not configured[\s\S]*Writes never go to the local cache/);
+    assert.match(r.err, /CONTEXT_API_URL not configured[\s\S]*setup-supabase\.mjs[\s\S]*Writes never go to the local cache/);
     assert.equal(fs.existsSync(path.join(base, 'c.db')), false);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
@@ -256,6 +256,7 @@ test('with no API address the session start says so once and the other hooks sta
     });
     const start = await hook('on-session-start.mjs', { hook_event_name: 'SessionStart', source: 'startup' });
     assert.match(JSON.parse(start.out).systemMessage, /CONTEXT_API_URL não configurada/);
+    assert.match(JSON.parse(start.out).hookSpecificOutput.additionalContext, /setup-supabase\.mjs" --project-ref <ref>/);
     const prompt = await hook('on-prompt.mjs', { hook_event_name: 'UserPromptSubmit', prompt: 'corrija o boletim' });
     assert.equal(prompt.status, 0);
     assert.equal(prompt.out.trim(), '');

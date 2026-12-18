@@ -1,0 +1,8 @@
+# Supabase project settings for the managing-system-context knowledge-base API.
+# Only what the skill needs; everything else keeps the Supabase defaults.
+project_id = "managing-system-context"
+
+[functions.context]
+# The function checks its own Bearer token (CONTEXT_API_TOKEN), not a Supabase JWT:
+# the agents' machines never hold a Supabase key.
+verify_jwt = false

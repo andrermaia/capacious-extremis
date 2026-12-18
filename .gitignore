@@ -6,3 +6,8 @@ temp-*
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Supabase CLI state (created by link/deploy)
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
