@@ -17,6 +17,7 @@ hooks do not change: they only see a URL and a token.
    ```bash
    npx supabase login
    ```
+   In Windows PowerShell with script execution disabled, type `npx.cmd` instead of `npx`.
 3. **Run the setup script** from the skill folder:
    ```bash
    node scripts/setup-supabase.mjs --project-ref <ref>
@@ -32,6 +33,8 @@ hooks do not change: they only see a URL and a token.
    - calls `GET /health` and an authorized `GET /modules`.
 
    A settings file that already points at another API is left alone unless you pass `--force`.
+   Recent Supabase CLIs refuse to change a hosted project when an agent runs them ("Confirmation
+   required"): an agent adds `--yes`, which the script passes on, only after the person agreed.
    `--dry-run` shows the steps without running them. Running the script again keeps the token
    when the settings already point at the same project.
 4. **Other machines**: copy the two variables into their settings. Do not run the script

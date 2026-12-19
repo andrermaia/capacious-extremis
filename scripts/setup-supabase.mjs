@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Puts the knowledge-base API on a Supabase project and points this machine at it.
-// Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force]
+// Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force] [--yes]
 //
 // 1. a random CONTEXT_API_TOKEN (kept when this machine already points at the same project);
 // 2. `supabase secrets set` (through a temporary env file, never the command line);
@@ -61,15 +61,24 @@ function readJson(file) {
   }
 }
 
-function supabase(args, { dryRun }) {
+function supabase(cliArgs, { dryRun, yes }) {
+  // Recent CLIs refuse to change a hosted project from an agent run unless --yes is given;
+  // pass it only when the person asked for this setup.
+  const args = yes ? [...cliArgs, '--yes'] : cliArgs;
   const shown = `npx supabase ${args.join(' ')}`;
   if (dryRun) { console.log(`[dry-run] ${shown}`); return; }
   console.log(`> ${shown}`);
   // npx is a .cmd on Windows, which Node only spawns through a shell; every argument here is
-  // fixed text or the validated project ref.
-  const r = spawnSync('npx', ['-y', 'supabase', ...args], { cwd: SKILL_DIR, stdio: 'inherit', shell: process.platform === 'win32', windowsHide: true });
+  // fixed text, the validated project ref or a temporary path.
+  const full = ['-y', 'supabase', ...args];
+  const opts = { cwd: SKILL_DIR, stdio: 'inherit' };
+  // Node warns (DEP0190) when an argument array meets shell: true, so Windows gets one quoted line.
+  const r = process.platform === 'win32'
+    ? spawnSync(['npx', ...full].map((a) => (/[\s"]/.test(a) ? `"${a}"` : a)).join(' '), { ...opts, shell: true, windowsHide: true })
+    : spawnSync('npx', full, { ...opts, windowsHide: true });
   if (r.status !== 0) {
-    throw new Error(`${shown} failed (exit ${r.status}). Not logged in? Run: npx supabase login`);
+    throw new Error(`${shown} failed (exit ${r.status}). Not logged in? Run: npx supabase login. "Confirmation required" above? `
+      + 'An agent run needs --yes, given only after the person agreed to set up this project.');
   }
 }
 
@@ -90,11 +99,11 @@ async function check(url, token) {
 }
 
 async function main(argv) {
-  const opt = { dryRun: argv.includes('--dry-run'), skipDeploy: argv.includes('--skip-deploy'), force: argv.includes('--force') };
+  const opt = { dryRun: argv.includes('--dry-run'), skipDeploy: argv.includes('--skip-deploy'), force: argv.includes('--force'), yes: argv.includes('--yes') };
   const val = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
   const ref = val('--project-ref');
   if (!validRef(ref)) {
-    console.error('Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force]\n'
+    console.error('Usage: node scripts/setup-supabase.mjs --project-ref <ref> [--settings <file>] [--dry-run] [--skip-deploy] [--force] [--yes]\n'
       + 'The ref is the 20 lowercase letters/digits in https://<ref>.supabase.co (Project Settings > General).');
     process.exit(2);
   }
